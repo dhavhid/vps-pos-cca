@@ -60,6 +60,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         STRAPI_URL: https://${DOMAIN_PREFIX:-}cms-web.aulasv.com
+        DOMAIN_PREFIX: ${DOMAIN_PREFIX:-}
     image: vps/cca-web:latest
     container_name: cca_web
     restart: always
