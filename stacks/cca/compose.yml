@@ -62,6 +62,8 @@ services:
       args:
         STRAPI_URL: https://${DOMAIN_PREFIX:-}cms-web.aulasv.com
         DOMAIN_PREFIX: ${DOMAIN_PREFIX:-}
+        # Google Tag Manager del sitio público: definir CCA_GTM_ID solo en el .env de producción.
+        PUBLIC_GTM_ID: ${CCA_GTM_ID:-}
     image: vps/cca-web:latest
     container_name: cca_web
     restart: always

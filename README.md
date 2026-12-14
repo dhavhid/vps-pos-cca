@@ -247,6 +247,18 @@ se sirve normal.
   `edge_nginx` unos segundos para tomar la plantilla nueva). Se renueva con `edge_certbot` como los demás.
 - `colegiocentroamerica.com` no se usa.
 
+### Google Tag Manager (solo producción)
+
+El sitio carga GTM solo si el build recibe un ID: `CCA_GTM_ID=GTM-XXXXXXX` en el `.env` de
+**producción** (→ build arg `PUBLIC_GTM_ID` de `cca_web`). En staging se deja vacío y el HTML no
+incluye GTM. Además, en el navegador el snippet solo arranca en `colegiocentroamerica.edu.sv`.
+
+- Activar o cambiar el ID: editar `.env` y `scripts/rebuild-web.sh`.
+- Comprobar: `curl -s https://colegiocentroamerica.edu.sv/ | grep -o 'GTM-[A-Z0-9]*' | sort -u`.
+- Evento propio: al enviar el formulario de Admisiones el sitio hace
+  `dataLayer.push({ event: 'preregistro_enviado', grado, anio })` (sin datos personales); en GTM se
+  mapea al evento GA4 `generate_lead`. Las descargas de PDF las mide la medición mejorada de GA4.
+
 ## Agregar un proyecto nuevo
 
 1. `stacks/<nuevo>/compose.yml` con sus servicios en la red `edge` (y `services` si usa jasper).
