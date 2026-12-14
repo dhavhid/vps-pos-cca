@@ -144,6 +144,8 @@ Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en e
    - Correrlo a mano (pool de 1 conexión para no agotar las del cluster de Postgres):
      `docker compose exec -T -e DATABASE_POOL_MIN=0 -e DATABASE_POOL_MAX=1 cca_cms node - < "$CCA_DIR/apps/cms/scripts/seed-rediseno-2027.js"`
      y luego `scripts/rebuild-web.sh`.
+   - También corre `seed-eventos-2027.js` (una vez): fechas clave del año lectivo 2027 como eventos
+     de Inicio (marca `.deploy-state/cca-seed-eventos-2027.done`).
    - Seeds de releases futuros: agregarlos a `CCA_SEEDS` en `scripts/deploy.sh`.
 
 4. **Verificar** (hostnames según `DOMAIN_PREFIX`):

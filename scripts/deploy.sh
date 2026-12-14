@@ -44,7 +44,7 @@ deploy_web() {
 # PDFs a la Media Library y SOBRESCRIBEN los textos que tocan, así que no se repiten en cada deploy
 # (borrarían lo editado en el admin). Cada uno deja una marca en .deploy-state/; para volver a
 # correrlos: CCA_RESEED=1 scripts/deploy.sh cca (o borrar la marca). Agregar aquí los de releases nuevos.
-CCA_SEEDS=(seed-rediseno-2027.js)
+CCA_SEEDS=(seed-rediseno-2027.js seed-eventos-2027.js)
 STATE_DIR="$VPS_DIR/.deploy-state"
 
 deploy_cca_seeds() {
