@@ -112,13 +112,20 @@ Notas:
 
 Release de `/cca` con: logo y hero nuevos, fotos reales, página **Descargas** (`/descargas`, 7 listas
 de útiles 2027 en PDF), "Laboratorio de cómputo" en Nosotros y el formulario de pre-registro de
-Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en el README de `/cca`
-(sección "Publicar el rediseño 2027").
+Admisiones funcionando (Strapi envía un correo por SMTP con la plantilla `apps/cms/templates/ni_solicitud.html`).
+Después se agregaron: PDFs con descarga forzada, redes sociales en el pie, fechas clave 2027 en
+"Próximos eventos" de Inicio, himno (YouTube + letra en PDF) y favicon del escudo. Detalle completo
+en el README de `/cca` (sección "Publicar el rediseño 2027").
 
-1. **Código**
+Staging (`DOMAIN_PREFIX=stage`) y producción (`DOMAIN_PREFIX=` vacío) tienen la misma estructura
+(`/root/vps-pos-cca`, `/root/cca`) y **comparten la base de datos** del CMS: ver
+[Producción](#producción-db-compartida-con-staging) para lo que cambia.
+
+1. **Código** — en los servidores los repos se actualizan con el CLI de GitHub, no con `git pull`:
 
    ```bash
-   cd /cca && git pull
+   cd /root/cca && gh repo sync
+   cd /root/vps-pos-cca && gh repo sync
    ```
 
 2. **SMTP del CMS** — agregar a `stacks/cca/cms.env` el bloque nuevo de `stacks/cca/cms.env.example`
@@ -163,6 +170,82 @@ Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en e
 
    El límite de 5 envíos por IP por hora usa la IP real del visitante: `nginx/snippets/proxy.conf`
    ya agrega `X-Forwarded-For` (no quitarlo).
+
+### Producción (DB compartida con staging)
+
+Producción usa la misma base de datos que staging (en `cms.env`, `DATABASE_NAME` apunta al mismo
+cluster: `cca` en staging, el pool `cca-pool` en producción). Por eso el **contenido** ya está en la
+DB cuando staging lo tiene, pero los **archivos** de la Media Library no: viven en el volumen local
+`vps_cms_uploads` de cada servidor. Staging es la fuente; producción se replica desde ahí.
+
+1. **Código** — igual que el paso 1 (`gh repo sync` en `/root/cca` y `/root/vps-pos-cca`).
+
+2. **Configuración** — mismas variables que staging en `stacks/cca/*.env` y `.env` (SMTP en
+   `cms.env`, variables del portal). Comparar solo los nombres, sin mostrar valores:
+
+   ```bash
+   for h in <staging> <produccion>; do
+     ssh root@$h 'cd /root/vps-pos-cca && for f in stacks/cca/*.env .env; do echo "## $f"; grep -oE "^[A-Z_0-9]+=" $f | sort; done' > env-$h.txt
+   done
+   diff env-<staging>.txt env-<produccion>.txt
+   ```
+
+3. **Archivos de staging → producción** — desde una máquina con SSH a ambos. Usa los contenedores
+   `cca_cms` que ya corren (no hace falta instalar nada ni bajar imágenes); sobrescribe con lo de staging:
+
+   ```bash
+   ssh root@<staging> 'docker exec cca_cms tar -C /app/apps/cms/public/uploads -cf - .' \
+     | ssh root@<produccion> 'docker exec -i cca_cms tar -C /app/apps/cms/public/uploads -xf -'
+   ```
+
+   Comprobar que quedaron iguales (los dos hashes deben coincidir):
+
+   ```bash
+   for h in <staging> <produccion>; do
+     ssh root@$h 'docker exec cca_cms sh -c "cd /app/apps/cms/public/uploads && find . -type f -exec md5sum {} + | sort -k2 | md5sum"'
+   done
+   ```
+
+4. **Marcar los seeds como aplicados** — ya corrieron contra la DB compartida desde staging;
+   repetirlos levantaría otra instancia de Strapi contra el cluster sin cambiar nada:
+
+   ```bash
+   cd /root/vps-pos-cca && mkdir -p .deploy-state
+   for s in seed-rediseno-2027 seed-eventos-2027 seed-himno; do
+     echo "$(date -u +%FT%TZ) (aplicado desde staging, DB compartida)" > .deploy-state/cca-$s.done
+   done
+   ```
+
+   En releases futuros: correr el seed nuevo en staging y crear su marca a mano en producción.
+
+5. **Desplegar** — `scripts/deploy.sh cca`: reconstruye CMS y portal, salta los seeds marcados y
+   reconstruye `cca_web` con los hostnames de producción (`web.aulasv.com`, `cms-web.aulasv.com`).
+
+6. **Verificar** — lo del paso 4 de arriba sobre `https://web.aulasv.com`, y además que todas las
+   imágenes y PDFs respondan `200` (si falta alguno, repetir el paso 3).
+
+**Cuidados con la DB compartida:**
+- Al arrancar, Strapi ajusta la DB a **su** código. Tras desplegar un cambio de esquema en un
+  entorno, desplegar el otro pronto y no reiniciar el CMS viejo mientras tanto: podría quitar las
+  tablas o campos nuevos.
+- Editar contenido en **un solo** admin (staging); lo que se suba ahí hay que copiarlo a producción
+  (paso 3) para que sus archivos existan en ambos volúmenes.
+
+### Dominio canónico: colegiocentroamerica.edu.sv (solo producción)
+
+En producción el sitio público responde en `https://colegiocentroamerica.edu.sv` (mismo `cca_web`).
+`web.aulasv.com` y `www.colegiocentroamerica.edu.sv` redirigen con **301** al canónico, conservando
+ruta y query. `cms-web` y `portal-padres` no cambian. En staging no aplica: `stageweb.aulasv.com`
+se sirve normal.
+
+- Hostnames: `CCA_SITE` / `CCA_SITE_WWW` en `scripts/hosts.sh` (vacíos si `DOMAIN_PREFIX` no lo está).
+- nginx: `nginx/templates/colegiocentroamerica.edu.sv.prod.conf.template`. Las plantillas
+  `*.prod.conf.template` solo se renderizan en producción (`nginx/entrypoint.sh`). El 301 de
+  `web.aulasv.com` está en `aulasv.com.conf.template` (`$cca_site`).
+- TLS: un certificado (lineage `colegiocentroamerica.edu.sv`) para apex + www, emitido con
+  `scripts/init-ssl.sh colegiocentroamerica.edu.sv` (requiere el DNS apuntando al servidor; reinicia
+  `edge_nginx` unos segundos para tomar la plantilla nueva). Se renueva con `edge_certbot` como los demás.
+- `colegiocentroamerica.com` no se usa.
 
 ## Agregar un proyecto nuevo
 

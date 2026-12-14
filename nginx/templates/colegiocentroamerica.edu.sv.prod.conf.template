@@ -1,0 +1,58 @@
+# colegiocentroamerica.edu.sv — dominio canónico del sitio público (Astro, cca_web).
+# SOLO producción: nginx/entrypoint.sh omite las plantillas *.prod.conf.template cuando
+# DOMAIN_PREFIX no está vacío (en staging ${CCA_SITE} es vacío, ver scripts/hosts.sh).
+#
+#   ${CCA_SITE}     -> cca_web:80 (mismo servicio que ${CCA_WEB})
+#   ${CCA_SITE_WWW} -> 301 https://${CCA_SITE}
+#   ${CCA_WEB}      -> 301 https://${CCA_SITE} (en aulasv.com.conf.template)
+#
+# Certificado (lineage = ${CCA_SITE}, apex + www, ver scripts/init-ssl.sh): live/${CCA_SITE}
+
+# HTTP -> HTTPS directo al canónico
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${CCA_SITE} ${CCA_SITE_WWW};
+
+    include /etc/nginx/snippets/acme.conf;
+
+    location / {
+        return 301 https://${CCA_SITE}$request_uri;
+    }
+}
+
+# www -> apex
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name ${CCA_SITE_WWW};
+
+    ssl_certificate /etc/letsencrypt/live/${CCA_SITE}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${CCA_SITE}/privkey.pem;
+    include /etc/nginx/snippets/ssl.conf;
+
+    location / {
+        return 301 https://${CCA_SITE}$request_uri;
+    }
+}
+
+# Sitio público (Astro)
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name ${CCA_SITE};
+
+    ssl_certificate /etc/letsencrypt/live/${CCA_SITE}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${CCA_SITE}/privkey.pem;
+    include /etc/nginx/snippets/ssl.conf;
+    include /etc/nginx/snippets/security-headers.conf;
+
+    access_log /var/log/nginx/${CCA_SITE}.access.log main;
+    error_log /var/log/nginx/${CCA_SITE}.error.log;
+
+    location / {
+        set $upstream http://cca_web:80;
+        proxy_pass $upstream;
+        include /etc/nginx/snippets/proxy.conf;
+    }
+}

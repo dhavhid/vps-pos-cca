@@ -21,6 +21,8 @@ LINEAGES=(
   "$CCA_CMS=$CCA_CMS"
   "$CCA_PORTAL=$CCA_PORTAL"
 )
+# Dominio canónico del colegio (solo producción; vacío en staging).
+[ -n "${CCA_SITE:-}" ] && LINEAGES+=("$CCA_SITE=$CCA_SITE,$CCA_SITE_WWW")
 
 : "${LE_EMAIL:?falta LE_EMAIL en .env}"
 CONF="$VPS_DIR/certbot/conf"
@@ -64,8 +66,13 @@ for entry in "${selected[@]}"; do
   fi
 done
 
-# 4. nginx arriba con lo que haya
+# 4. nginx arriba con lo que haya. Las plantillas se renderizan solo al arrancar el contenedor:
+#    si hay lineages pendientes (dominio nuevo), reiniciar nginx para que tome su plantilla
+#    (unos segundos sin servicio en todos los sitios).
 dc up -d nginx certbot
+if [ ${#pending[@]} -gt 0 ]; then
+  dc restart nginx
+fi
 wait_healthy edge_nginx 60
 nginx_reload
 

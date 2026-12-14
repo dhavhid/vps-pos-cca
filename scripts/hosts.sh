@@ -15,4 +15,15 @@ export CCA_WEB="${_p}web.aulasv.com"
 export CCA_CMS="${_p}cms-web.aulasv.com"
 export CCA_PORTAL="${_p}portal-padres.aulasv.com"
 
+# Dominio canónico del sitio público del colegio: SOLO en producción (en staging queda vacío y
+# stageweb.aulasv.com se sirve tal cual). En producción web.aulasv.com y www redirigen (301) aquí;
+# ver nginx/templates/colegiocentroamerica.edu.sv.prod.conf.template.
+if [ -z "${_p}" ]; then
+  export CCA_SITE="colegiocentroamerica.edu.sv"
+  export CCA_SITE_WWW="www.colegiocentroamerica.edu.sv"
+else
+  export CCA_SITE=""
+  export CCA_SITE_WWW=""
+fi
+
 unset _p

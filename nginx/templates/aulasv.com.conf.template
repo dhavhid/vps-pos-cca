@@ -2,7 +2,7 @@
 # los hostnames salen de DOMAIN_PREFIX vía scripts/hosts.sh (stage.aulasv.com, stageweb...).
 #
 #   ${CCA_APEX} / ${CCA_WWW} -> placeholder de mantenimiento (vps/static/colegiaturas)
-#   ${CCA_WEB}    -> cca_web:80      (Astro estático)
+#   ${CCA_WEB}    -> cca_web:80      (Astro estático); en producción 301 a https://${CCA_SITE}
 #   ${CCA_CMS}    -> cca_cms:1337    (Strapi)
 #   ${CCA_PORTAL} -> cca_portal:3000 (Portal Familiar)
 #
@@ -56,7 +56,13 @@ server {
     access_log /var/log/nginx/${CCA_WEB}.access.log main;
     error_log /var/log/nginx/${CCA_WEB}.error.log;
 
+    # Dominio canónico (solo producción; vacío en staging -> se sirve aquí mismo).
+    set $cca_site "${CCA_SITE}";
+
     location / {
+        if ($cca_site) {
+            return 301 https://$cca_site$request_uri;
+        }
         set $upstream http://cca_web:80;
         proxy_pass $upstream;
         include /etc/nginx/snippets/proxy.conf;
