@@ -146,6 +146,7 @@ Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en e
      y luego `scripts/rebuild-web.sh`.
    - También corre `seed-eventos-2027.js` (una vez): fechas clave del año lectivo 2027 como eventos
      de Inicio (marca `.deploy-state/cca-seed-eventos-2027.done`).
+   - También corre `seed-himno.js` (una vez): enlace del himno a YouTube y letra en PDF en Nosotros.
    - Seeds de releases futuros: agregarlos a `CCA_SEEDS` en `scripts/deploy.sh`.
 
 4. **Verificar** (hostnames según `DOMAIN_PREFIX`):
