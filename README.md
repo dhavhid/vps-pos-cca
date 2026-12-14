@@ -92,9 +92,10 @@ Pasar a producción:
 
 | Tarea | Comando |
 |---|---|
-| Desplegar un stack (tras `git pull` en su repo) | `scripts/deploy.sh pos\|cca\|shared` |
+| Desplegar un stack (tras `git pull` en su repo) | `scripts/deploy.sh pos\|cca\|shared` (`cca` también aplica los seeds pendientes, ver abajo) |
 | Cambié algo en `nginx/` | `scripts/deploy.sh nginx` |
 | Publiqué contenido en Strapi | `scripts/rebuild-web.sh` |
+| Publicar el rediseño 2027 de CCA | ver [CCA: publicar el rediseño 2027](#cca-publicar-el-rediseño-2027) |
 | Nuevo dominio / certificado faltante | hostname en `scripts/hosts.sh` + `LINEAGES` en `scripts/init-ssl.sh` → `scripts/init-ssl.sh <lineage>` |
 | Logs | `make logs s=cca_portal` |
 | Respaldo de medios de Strapi | `scripts/backup.sh` |
@@ -106,6 +107,58 @@ Notas:
   stack está caído, nginx arranca igual y los demás sitios siguen funcionando (ese sitio da 502).
 - Certificados: `edge_certbot` intenta renovar cada 12h; `edge_nginx` se recarga cada 6h para
   tomarlos. Verificar con `docker compose run --rm --entrypoint certbot certbot renew --dry-run`.
+
+## CCA: publicar el rediseño 2027
+
+Release de `/cca` con: logo y hero nuevos, fotos reales, página **Descargas** (`/descargas`, 7 listas
+de útiles 2027 en PDF), "Laboratorio de cómputo" en Nosotros y el formulario de pre-registro de
+Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en el README de `/cca`
+(sección "Publicar el rediseño 2027").
+
+1. **Código**
+
+   ```bash
+   cd /cca && git pull
+   ```
+
+2. **SMTP del CMS** — agregar a `stacks/cca/cms.env` el bloque nuevo de `stacks/cca/cms.env.example`
+   (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `PREREGISTRO_TO`).
+   Mismo servidor que `stacks/cca/portal.env`; confirmar el destino (`PREREGISTRO_TO`, por defecto
+   `info@colegiocentroamerica.com`).
+
+3. **Desplegar** — reconstruye `cca_cms` (dependencia y esquemas nuevos), espera a que esté sano,
+   **corre `seed-rediseno-2027.js`** y reconstruye `cca_web` con el contenido nuevo:
+
+   ```bash
+   scripts/deploy.sh cca
+   ```
+
+   El seed sube `apps/cms/scripts/assets/` (va dentro de la imagen) a la Media Library y actualiza el
+   contenido: hero de Inicio, niveles, fotos, hito 2027, título del laboratorio, documentos y página de
+   Descargas. Como **sobrescribe** esos textos, `deploy.sh` lo corre **una sola vez por entorno** y deja
+   la marca `.deploy-state/cca-seed-rediseno-2027.done`; los deploys siguientes lo saltan.
+   - Repetirlo a propósito: `CCA_RESEED=1 scripts/deploy.sh cca` (o borrar la marca).
+   - Necesita que ya existan niveles, instalaciones, personal e hitos (`seed-oferta-academica.js`,
+     `seed-nosotros.js`). Si en la salida aparece `aviso: ... no existe`, cargar lo que falta, borrar
+     la marca y volver a desplegar.
+   - Correrlo a mano: `docker compose exec -T cca_cms node - < /cca/apps/cms/scripts/seed-rediseno-2027.js`
+     y luego `scripts/rebuild-web.sh`.
+   - Seeds de releases futuros: agregarlos a `CCA_SEEDS` en `scripts/deploy.sh`.
+
+4. **Verificar** (hostnames según `DOMAIN_PREFIX`):
+   - `https://${DOMAIN_PREFIX}web.aulasv.com/descargas`: 7 documentos, filtros, búsqueda y descarga.
+   - `/nosotros`: tarjeta "Laboratorio de cómputo" con foto.
+   - `/admisiones`: enviar el formulario con datos de prueba → alerta de confirmación, formulario
+     limpio y correo en `PREREGISTRO_TO`. Errores de envío: `make logs s=cca_cms` (`pre-registro: ...`).
+   - Endpoint sin enviar correo (debe responder `400`):
+
+     ```bash
+     curl -s -X POST https://${DOMAIN_PREFIX}cms-web.aulasv.com/api/pre-registro \
+       -H 'Content-Type: application/json' -d '{}'
+     ```
+
+   El límite de 5 envíos por IP por hora usa la IP real del visitante: `nginx/snippets/proxy.conf`
+   ya agrega `X-Forwarded-For` (no quitarlo).
 
 ## Agregar un proyecto nuevo
 

@@ -8,3 +8,4 @@ secrets/*
 !secrets/README.md
 backups/
 .DS_Store
+.deploy-state/
