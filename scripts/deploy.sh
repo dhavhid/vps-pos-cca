@@ -59,8 +59,10 @@ deploy_cca_seeds() {
     fi
     [ -f "$file" ] || fail "No existe $file (¿git pull en $CCA_DIR?)"
     info "Seed $seed (fotos, PDFs y contenido en Strapi)"
-    # El script arranca su propia instancia de Strapi dentro de cca_cms (scripts/assets va en la imagen).
-    dc exec -T cca_cms node - < "$file"
+    # El script arranca una segunda instancia de Strapi dentro de cca_cms (scripts/assets va en la
+    # imagen). Pool de 1 conexión: con el de cms.env se agotaban las conexiones del cluster
+    # ("sorry, too many clients already").
+    dc exec -T -e DATABASE_POOL_MIN=0 -e DATABASE_POOL_MAX=1 cca_cms node - < "$file"
     date -u +%FT%TZ > "$mark"
     ok "Seed $seed aplicado"
   done

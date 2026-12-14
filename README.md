@@ -141,7 +141,8 @@ Admisiones funcionando (Strapi envía un correo por SMTP). Detalle completo en e
    - Necesita que ya existan niveles, instalaciones, personal e hitos (`seed-oferta-academica.js`,
      `seed-nosotros.js`). Si en la salida aparece `aviso: ... no existe`, cargar lo que falta, borrar
      la marca y volver a desplegar.
-   - Correrlo a mano: `docker compose exec -T cca_cms node - < /cca/apps/cms/scripts/seed-rediseno-2027.js`
+   - Correrlo a mano (pool de 1 conexión para no agotar las del cluster de Postgres):
+     `docker compose exec -T -e DATABASE_POOL_MIN=0 -e DATABASE_POOL_MAX=1 cca_cms node - < "$CCA_DIR/apps/cms/scripts/seed-rediseno-2027.js"`
      y luego `scripts/rebuild-web.sh`.
    - Seeds de releases futuros: agregarlos a `CCA_SEEDS` en `scripts/deploy.sh`.
 
