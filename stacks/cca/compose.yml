@@ -44,7 +44,8 @@ services:
       - cms_uploads:/app/apps/cms/public/uploads
       - *do-postgres-ca
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:1337/_health"]
+      # 127.0.0.1 y no localhost: en la imagen Alpine localhost resuelve a ::1 y Strapi escucha solo IPv4.
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:1337/_health"]
       interval: 15s
       timeout: 5s
       retries: 5
