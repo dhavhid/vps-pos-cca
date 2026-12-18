@@ -22,6 +22,9 @@ x-do-postgres-ca: &do-postgres-ca
   source: ./secrets/do-postgres-ca.crt
   target: /certs/do-postgres-ca.crt
   read_only: true
+  # Si falta el archivo, fallar en vez de crear un directorio vacío (causa del hallazgo A1).
+  bind:
+    create_host_path: false
 
 services:
   cca_cms:

@@ -20,6 +20,15 @@ services:
     volumes:
       - ${POS_BACKEND_DIR:?falta POS_BACKEND_DIR en .env}:/app
       - /app/node_modules
+      # CA del cluster de DigitalOcean: el backend verifica TLS (rejectUnauthorized=true por defecto).
+      - type: bind
+        source: ./secrets/do-postgres-ca.crt
+        target: /certs/do-postgres-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/do-postgres-ca.crt
     env_file:
       - path: ${POS_BACKEND_DIR}/.env.production
       # Overrides propios del VPS (p. ej. JASPER_URL). Opcional.
