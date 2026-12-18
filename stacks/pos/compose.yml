@@ -13,7 +13,7 @@ x-logging: &default-logging
 
 services:
   pos_api:
-    image: node:20-alpine
+    image: node:24-alpine
     container_name: pos_api
     restart: always
     working_dir: /app

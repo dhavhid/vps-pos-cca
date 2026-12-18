@@ -14,7 +14,7 @@ x-logging: &default-logging
 
 services:
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30-alpine
     container_name: edge_nginx
     restart: always
     ports:
@@ -56,7 +56,7 @@ services:
       - edge
 
   certbot:
-    image: certbot/certbot:v3.0.1
+    image: certbot/certbot:v5.12.1
     container_name: edge_certbot
     restart: always
     volumes:
